@@ -1875,8 +1875,9 @@ namespace FirstPersonController
         AZ::TransformBus::EventResult(characterWorldTranslation, GetEntityId(), &AZ::TransformBus::Events::GetWorldTranslation);
         m_currentCharacterEyeTranslation =
             characterWorldTranslation + m_sphereCastsAxisDirectionPose * (m_eyeHeight + m_cameraLocalZTravelDistance);
-        m_currentCharacterEyeTranslation +=
-            AZ::Vector3(AZ::Quaternion::CreateRotationZ(m_currentHeading).TransformVector(AZ::Vector3(m_cameraInterpolationXYOffset)));
+        if (!m_cameraInterpolationXYOffset.IsZero())
+            m_currentCharacterEyeTranslation +=
+                AZ::Vector3(AZ::Quaternion::CreateRotationZ(m_currentHeading).TransformVector(AZ::Vector3(m_cameraInterpolationXYOffset)));
         m_prevCharacterEyeTranslation = m_currentCharacterEyeTranslation;
 
         // Set initial world translation for interpolation
@@ -1964,8 +1965,9 @@ namespace FirstPersonController
             if (!IsCameraChildOfCharacter() && !characterUpDirection.IsClose(m_sphereCastsAxisDirectionPose))
                 SetSphereCastsAxisDirectionPose(characterUpDirection);
             m_currentCharacterEyeTranslation += m_sphereCastsAxisDirectionPose * (m_eyeHeight + m_cameraLocalZTravelDistance);
-            m_currentCharacterEyeTranslation +=
-                AZ::Vector3(AZ::Quaternion::CreateRotationZ(m_currentHeading).TransformVector(AZ::Vector3(m_cameraInterpolationXYOffset)));
+            if (!m_cameraInterpolationXYOffset.IsZero())
+                m_currentCharacterEyeTranslation += AZ::Vector3(
+                    AZ::Quaternion::CreateRotationZ(m_currentHeading).TransformVector(AZ::Vector3(m_cameraInterpolationXYOffset)));
             m_cameraInterpolationTimeAccumulator = 0.f;
         }
     }
