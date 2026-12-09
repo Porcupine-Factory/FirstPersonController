@@ -2109,7 +2109,9 @@ namespace FirstPersonController
                 m_cameraYaw = m_cameraRotationTransform->GetLocalRotation().GetZ();
                 m_cameraPitch = m_cameraRotationTransform->GetLocalRotation().GetX();
             }
-            else if (m_addVelocityForTimestepVsTick && m_cameraInterpolation)
+            else if (
+                m_addVelocityForTimestepVsTick &&
+                ((!m_networkFPCEnabled && m_cameraInterpolation) || (m_networkFPCEnabled && m_networkFPCKeepCameraAtCharacter)))
             {
                 // Follow the character's rotation and apply a delta to the pitch
                 m_cameraYaw += lookRotationDelta.GetZ();
@@ -2167,7 +2169,9 @@ namespace FirstPersonController
                 const AZ::Quaternion pitchRotation = AZ::Quaternion::CreateRotationX(m_cameraPitch);
 
 #ifdef NETWORKFPC
-                if (GetIsNetworkingActive() && !m_isNetBot && !m_isServer)
+                if (GetIsNetworkingActive() && !m_isNetBot && !m_isServer && m_networkFPCKeepCameraAtCharacter)
+#else
+                if (IsCameraChildOfCharacter() || m_cameraInterpolation)
 #endif
                 {
                     m_cameraRotationTransform->SetLocalRotationQuaternion(yawRotation * pitchRotation);
@@ -2768,8 +2772,7 @@ namespace FirstPersonController
             if (m_sprintPause == 0.f && m_sprintCooldownTimer == 0.f && m_regenerateStaminaAutomatically && m_sprintHeldDuration > 0.f)
             {
                 // Decrement the sprint held duration at a rate which makes it so that the stamina
-                // will regenerate when nearly depleted at the same time it would take if you were
-                // just wait through the cooldown time.
+                // will regenerate when nearly depleted at the same time it would take if waiting the cooldown time.
                 // Decrement this value by only deltaTime if you wish to instead use m_sprintPause
                 // to achieve the same timing but instead through the use of a pause.
                 m_sprintHeldDuration -= deltaTime * ((m_sprintMaxTime + m_sprintPauseTime) / m_sprintTotalCooldownTime) * m_sprintRegenRate;
@@ -2864,9 +2867,8 @@ namespace FirstPersonController
         // Start or switch to crouch down movement
         if (isStartingCrouchDown || isSwitchingToCrouchDown)
         {
-            // Reset the PID controller for fresh crouch down computation
+            // Reset the PID controller for fresh crouch down computation, set velocity to zero as PID handles acceleration
             m_crouchDownPidController.Reset();
-            // Initialize velocity to zero as PID handles acceleration (initial velocity not used in PID logic)
             m_currentCrouchVelocity = 0.f;
             m_crouchingDownMove = true;
             m_standingUpMove = false;
@@ -2885,8 +2887,7 @@ namespace FirstPersonController
             // Calculate the number of substeps required to cover the full deltaTime.
             // Ceiling used to round up the ratio (deltaTime / ReferenceSubDeltaTime).
             const AZ::u32 numSubsteps = aznumeric_cast<AZ::u32>(std::ceil(deltaTime / ReferenceSubDeltaTime));
-            // Calculate actual sub-delta time for each substep by dividing the full deltaTime evenly
-            // across the calculated numSubSteps.
+            // Calculate actual sub-delta time for each substep by dividing the full deltaTime evenly across the calculated numSubSteps.
             const float subDeltaTime = deltaTime / numSubsteps;
 
             // Define position tolerance. Set to 2% of the total crouch distance to determine when the position is "close enough".
@@ -2925,7 +2926,8 @@ namespace FirstPersonController
             // Resize the PhysX character controller capsule to match current height
             PhysX::CharacterControllerRequestBus::Event(
                 GetEntityId(), &PhysX::CharacterControllerRequestBus::Events::Resize, m_capsuleCurrentHeight);
-            if (!m_networkFPCEnabled || !m_isServer)
+            if ((!m_networkFPCEnabled || !m_isServer) &&
+                (IsCameraChildOfCharacter() || (m_networkFPCEnabled && m_networkFPCKeepCameraAtCharacter)))
             {
                 cameraTransform->SetLocalZ(m_eyeHeight + m_cameraLocalZTravelDistance);
                 m_cameraLocalZOverwritten = true;
@@ -2965,8 +2967,8 @@ namespace FirstPersonController
         if (isStartingStandUp || isSwitchingToStandUp)
         {
             // Reset the PID controller for fresh stand up computation
+            // Reset the PID controller for fresh stand up computation, set velocity to zero as PID handles acceleration
             m_standUpPidController.Reset();
-            // Initialize velocity to zero as PID handles acceleration
             m_currentCrouchVelocity = 0.f;
             m_standingUpMove = true;
             m_crouchingDownMove = false;
@@ -2983,8 +2985,7 @@ namespace FirstPersonController
             // Calculate the number of substeps required to cover the full deltaTime.
             // Ceiling used to round up the ratio (deltaTime / ReferenceSubDeltaTime).
             const AZ::u32 numSubsteps = aznumeric_cast<AZ::u32>(std::ceil(deltaTime / ReferenceSubDeltaTime));
-            // Calculate actual sub-delta time for each substep by dividing the full deltaTime evenly
-            // across the calculated numSubSteps.
+            // Calculate actual sub-delta time for each substep by dividing the full deltaTime evenly across the calculated numSubSteps.
             const float subDeltaTime = deltaTime / numSubsteps;
 
             // Define tolerances similar to crouch down for consistency
@@ -3083,7 +3084,8 @@ namespace FirstPersonController
                     m_capsuleCurrentHeight = m_capsuleHeight;
                 PhysX::CharacterControllerRequestBus::Event(
                     GetEntityId(), &PhysX::CharacterControllerRequestBus::Events::Resize, m_capsuleCurrentHeight);
-                if (!m_networkFPCEnabled || !m_isServer)
+                if ((!m_networkFPCEnabled || !m_isServer) &&
+                    (IsCameraChildOfCharacter() || (m_networkFPCEnabled && m_networkFPCKeepCameraAtCharacter)))
                 {
                     cameraTransform->SetLocalZ(m_eyeHeight + m_cameraLocalZTravelDistance);
                     m_cameraLocalZOverwritten = true;
@@ -3111,10 +3113,7 @@ namespace FirstPersonController
                     }
                 }
                 else
-                {
-                    // Reset if not settled
                     m_standUpSettleTimer = 0.f;
-                }
             }
         }
         m_crouchPrevValue = m_crouchValue;
