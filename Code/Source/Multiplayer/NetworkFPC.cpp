@@ -370,7 +370,7 @@ namespace FirstPersonController
             for (auto& it_event : m_controlMap)
             {
                 *(it_event.first) = StartingPointInput::InputEventNotificationId(
-                    (m_inputNames[std::distance(m_controlMap.begin(), m_controlMap.find(it_event.first))])->c_str());
+                    (m_inputNames[AZStd::distance(m_controlMap.begin(), m_controlMap.find(it_event.first))])->c_str());
                 InputEventNotificationBus::MultiHandler::BusConnect(*(it_event.first));
             }
         }

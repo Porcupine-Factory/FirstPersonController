@@ -742,6 +742,12 @@ namespace FirstPersonController
                     "Get NetworkFPC Keep Camera At Character", &FirstPersonControllerComponentRequests::GetNetworkFPCKeepCameraAtCharacter)
                 ->Event(
                     "Set NetworkFPC Keep Camera At Character", &FirstPersonControllerComponentRequests::SetNetworkFPCKeepCameraAtCharacter)
+                ->Event(
+                    "Get Rotate Detached Camera With Character",
+                    &FirstPersonControllerComponentRequests::GetRotateDetachedCameraWithCharacter)
+                ->Event(
+                    "Set Rotate Detached Camera With Character",
+                    &FirstPersonControllerComponentRequests::SetRotateDetachedCameraWithCharacter)
                 ->Event("Get Eye Height", &FirstPersonControllerComponentRequests::GetEyeHeight)
                 ->Event("Set Eye Height", &FirstPersonControllerComponentRequests::SetEyeHeight)
                 ->Event("Get Camera Local Z Travel Distance", &FirstPersonControllerComponentRequests::GetCameraLocalZTravelDistance)
@@ -1371,8 +1377,7 @@ namespace FirstPersonController
         // Clamp crouch distance to capsule height minus twice the radius
         SetCrouchDistance(m_crouchDistance);
 
-        // Set the max grounded angle to be slightly greater than the PhysX Character Controller's
-        // maximum slope angle value in the editor
+        // Set the max grounded angle to be slightly greater than the PhysX Character Controller's maximum slope angle
         m_maxGroundedAngleDegrees += 0.01f;
 
         Physics::CharacterRequestBus::Event(
@@ -1388,7 +1393,6 @@ namespace FirstPersonController
         }
 
         // Set the sprint pause time based on whether the cooldown time or the max consecutive sprint time is longer
-        // This number can be altered using the RequestBus
         m_sprintPauseTime = (m_sprintTotalCooldownTime > m_sprintMaxTime) ? 0.f : 0.1f * m_sprintTotalCooldownTime;
 
         FirstPersonControllerComponentNotificationBus::Broadcast(
@@ -1551,7 +1555,7 @@ namespace FirstPersonController
             for (auto& it_event : m_controlMap)
             {
                 *(it_event.first) = StartingPointInput::InputEventNotificationId(
-                    (m_inputNames[std::distance(m_controlMap.begin(), m_controlMap.find(it_event.first))])->c_str());
+                    (m_inputNames[AZStd::distance(m_controlMap.begin(), m_controlMap.find(it_event.first))])->c_str());
                 if (!m_networkFPCEnabled)
                     InputEventNotificationBus::MultiHandler::BusConnect(*(it_event.first));
             }
@@ -2111,7 +2115,8 @@ namespace FirstPersonController
             }
             else if (
                 m_addVelocityForTimestepVsTick &&
-                ((!m_networkFPCEnabled && m_cameraInterpolation) || (m_networkFPCEnabled && m_networkFPCKeepCameraAtCharacter)))
+                    ((!m_networkFPCEnabled && m_cameraInterpolation) || (m_networkFPCEnabled && m_networkFPCKeepCameraAtCharacter)) ||
+                m_rotateDetachedCameraWithCharacter)
             {
                 // Follow the character's rotation and apply a delta to the pitch
                 m_cameraYaw += lookRotationDelta.GetZ();
@@ -2886,20 +2891,18 @@ namespace FirstPersonController
             static constexpr float ReferenceSubDeltaTime = 1.f / 120.f;
             // Calculate the number of substeps required to cover the full deltaTime.
             // Ceiling used to round up the ratio (deltaTime / ReferenceSubDeltaTime).
-            const AZ::u32 numSubsteps = aznumeric_cast<AZ::u32>(std::ceil(deltaTime / ReferenceSubDeltaTime));
+            const AZ::u32 numSubsteps = aznumeric_cast<AZ::u32>(AZStd::ceil(deltaTime / ReferenceSubDeltaTime));
             // Calculate actual sub-delta time for each substep by dividing the full deltaTime evenly across the calculated numSubSteps.
             const float subDeltaTime = deltaTime / numSubsteps;
-
-            // Define position tolerance. Set to 2% of the total crouch distance to determine when the position is "close enough".
+            // The position tolerance is set to 2% of the total crouch distance to determine when the position is "close enough".
             // This prevents minor floating-point errors or small oscillations from delaying state transitions.
             const float crouchPositionTolerance = 0.02f * fabs(m_crouchDistance);
-            // Define velocity tolerance. A small threshold (0.1 m/s) to check if velocity has sufficiently damped near zero,
+            // The velocity tolerance is a small threshold (0.1 m/s) to check if velocity has sufficiently damped near zero,
             // indicating the movement has stabilized and is not still accelerating or oscillating.
             static constexpr float CrouchVelocityTolerance = 0.1f;
-            // Define settle duration. 200ms period after tolerances are met to allow any residual PID damping or minor adjustments
+            // The settle duration is a 200ms period after tolerances are met to allow any residual PID damping or minor adjustments
             // to occur, ensuring smooth stopping without abrupt snaps or state changes.
             static constexpr float CrouchSettleDuration = 0.2f;
-
             // Target Z offset for crouch: Negative distance to lower camera
             const float targetLocalZOffset = -m_crouchDistance;
 
@@ -2984,10 +2987,9 @@ namespace FirstPersonController
             static constexpr float ReferenceSubDeltaTime = 1.f / 120.f;
             // Calculate the number of substeps required to cover the full deltaTime.
             // Ceiling used to round up the ratio (deltaTime / ReferenceSubDeltaTime).
-            const AZ::u32 numSubsteps = aznumeric_cast<AZ::u32>(std::ceil(deltaTime / ReferenceSubDeltaTime));
+            const AZ::u32 numSubsteps = aznumeric_cast<AZ::u32>(AZStd::ceil(deltaTime / ReferenceSubDeltaTime));
             // Calculate actual sub-delta time for each substep by dividing the full deltaTime evenly across the calculated numSubSteps.
             const float subDeltaTime = deltaTime / numSubsteps;
-
             // Define tolerances similar to crouch down for consistency
             const float crouchPositionTolerance = 0.02f * fabs(m_crouchDistance);
             static constexpr float CrouchVelocityTolerance = 0.1f;
@@ -4002,18 +4004,8 @@ namespace FirstPersonController
                 GetEntityId(), &FirstPersonControllerComponentNotifications::OnStartedFalling);
         }
 
-        // Debug print statements to observe the jump mechanic
-        // AZ::Vector3 pos = GetEntity()->GetTransform()->GetWorldTM().GetTranslation();
-        // AZ_Printf("First Person Controller Component", "Z Translation = %.10f", pos.GetZ());
-        // AZ_Printf("First Person Controller Component", "m_applyVelocityZCurrentDelta = %.10f", m_applyVelocityZCurrentDelta);
-        // AZ_Printf("First Person Controller Component", "m_applyVelocityZ = %.10f", m_applyVelocityZ);
-        // AZ_Printf("First Person Controller Component", "m_grounded = %s", m_grounded ? "true" : "false");
-        // AZ_Printf("First Person Controller Component", "m_jumpTimer = %.10f", m_jumpTimer);
-        // AZ_Printf("First Person Controller Component", "deltaTime = %.10f", deltaTime);
-        // AZ_Printf("First Person Controller Component", "m_jumpMaxHoldTime = %.10f", m_jumpMaxHoldTime);
-        // AZ_Printf("First Person Controller Component", "m_jumpHoldDistance = %.10f", m_jumpHoldDistance);
+        // Debug print statements to observe the jump acceleration
         // AZ_Printf("First Person Controller Component", "dvz/dt = %.10f", (m_applyVelocityZ - prevApplyVelocityZ)/deltaTime);
-        // AZ_Printf("First Person Controller Component","");
     }
 
     void FirstPersonControllerComponent::ProcessLinearImpulse(const float deltaTime)
@@ -4516,6 +4508,14 @@ namespace FirstPersonController
     {
         m_networkFPCKeepCameraAtCharacter = networkFPCKeepCameraAtCharacter;
     }
+    bool FirstPersonControllerComponent::GetRotateDetachedCameraWithCharacter() const
+    {
+        return m_rotateDetachedCameraWithCharacter;
+    }
+    void FirstPersonControllerComponent::SetRotateDetachedCameraWithCharacter(const bool rotateDetachedCameraWithCharacter)
+    {
+        m_rotateDetachedCameraWithCharacter = rotateDetachedCameraWithCharacter;
+    }
     void FirstPersonControllerComponent::SetParentChangeDoNotUpdate(const AZ::EntityId& entityId)
     {
         if (entityId.IsValid())
@@ -4602,8 +4602,7 @@ namespace FirstPersonController
         Physics::CharacterRequestBus::EventResult(
             m_maxGroundedAngleDegrees, GetEntityId(), &Physics::CharacterRequestBus::Events::GetSlopeLimitDegrees);
 
-        // Set the max grounded angle to be slightly greater than the PhysX Character Controller's
-        // maximum slope angle value in the editor
+        // Set the max grounded angle to be slightly greater than the PhysX Character Controller's maximum slope angle
         m_maxGroundedAngleDegrees += 0.01f;
 
         Physics::CharacterRequestBus::Event(

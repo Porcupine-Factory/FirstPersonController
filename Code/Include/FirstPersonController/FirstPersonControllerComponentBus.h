@@ -40,6 +40,8 @@ namespace FirstPersonController
         virtual void SetCameraInterpolationXYOffset(const AZ::Vector2) = 0;
         virtual bool GetNetworkFPCKeepCameraAtCharacter() const = 0;
         virtual void SetNetworkFPCKeepCameraAtCharacter(const bool) = 0;
+        virtual bool GetRotateDetachedCameraWithCharacter() const = 0;
+        virtual void SetRotateDetachedCameraWithCharacter(const bool) = 0;
         virtual float GetEyeHeight() const = 0;
         virtual void SetEyeHeight(const float) = 0;
         virtual float GetCameraLocalZTravelDistance() const = 0;

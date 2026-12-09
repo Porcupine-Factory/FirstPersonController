@@ -115,6 +115,8 @@ namespace FirstPersonController
         void SetCameraInterpolationXYOffset(const AZ::Vector2 cameraInterpolationXYOffset) override;
         bool GetNetworkFPCKeepCameraAtCharacter() const override;
         void SetNetworkFPCKeepCameraAtCharacter(const bool networkFPCKeepCameraAtCharacter) override;
+        bool GetRotateDetachedCameraWithCharacter() const override;
+        void SetRotateDetachedCameraWithCharacter(const bool rotateDetachedCameraWithCharacter) override;
         float GetEyeHeight() const override;
         void SetEyeHeight(const float eyeHeight) override;
         float GetCameraLocalZTravelDistance() const override;
@@ -667,6 +669,7 @@ namespace FirstPersonController
         bool m_addVelocityForTimestepVsTick = true;
         bool m_cameraInterpolation = true;
         bool m_cameraTranslationOverwritten = false;
+        bool m_rotateDetachedCameraWithCharacter = true;
         bool m_cameraLocalZOverwritten = false;
         bool m_cameraRotationOverwritten = false;
         float m_physicsTimestepScaleFactor = 1.f;
