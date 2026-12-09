@@ -210,6 +210,7 @@ namespace FirstPersonController
         if (networkFPCEnabled && m_firstPersonControllerObject == nullptr)
             ObtainFirstPersonControllerObject();
         if (!m_enable || m_firstPersonControllerObject == nullptr || !m_firstPersonControllerObject->m_cameraInterpolation ||
+            !m_firstPersonControllerObject->m_networkFPCKeepCameraAtCharacter ||
             (networkFPCEnabled && !m_firstPersonControllerObject->m_isAutonomousClient && !m_firstPersonControllerObject->m_isHost))
             return;
 

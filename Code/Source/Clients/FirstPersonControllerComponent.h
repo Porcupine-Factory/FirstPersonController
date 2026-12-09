@@ -922,7 +922,7 @@ namespace FirstPersonController
         bool m_isNetBot = false;
 #endif
         bool m_networkFPCCameraAligned = false;
-        // To have the camera not follow the character with multiplayer, m_cameraInterpolation will have to be set false as well
+        // Set m_networkFPCKeepCameraAtCharacter false via ebus to decouple the camera from first-person in multiplayer
         bool m_networkFPCKeepCameraAtCharacter = true;
         float m_networkFPCRotationSliceAccumulator = 0.f;
         float m_networkFPCYawOvershootAngle = 0.f;

@@ -1900,7 +1900,8 @@ namespace FirstPersonController
             CaptureCharacterEyeTranslation();
         }
 
-        if (!m_activeCameraEntity || !m_addVelocityForTimestepVsTick || !m_cameraInterpolation)
+        if (!m_activeCameraEntity || !m_addVelocityForTimestepVsTick || !m_cameraInterpolation ||
+            (m_networkFPCEnabled && !m_networkFPCKeepCameraAtCharacter))
             return;
 
         // Update time accumulator
@@ -1946,7 +1947,8 @@ namespace FirstPersonController
         if (m_isServer || m_isNetBot)
             return;
         // Set the translation of the camera to where the character is on each physics timestep
-        if (m_addVelocityForTimestepVsTick && m_cameraInterpolation && m_activeCameraEntity)
+        if (m_addVelocityForTimestepVsTick && m_cameraInterpolation && m_activeCameraEntity &&
+            (!m_networkFPCEnabled || m_networkFPCKeepCameraAtCharacter))
         {
             AZ::TransformBus::Event(m_cameraEntityId, &AZ::TransformBus::Events::SetWorldTranslation, m_currentCharacterEyeTranslation);
             m_cameraTranslationOverwritten = true;
